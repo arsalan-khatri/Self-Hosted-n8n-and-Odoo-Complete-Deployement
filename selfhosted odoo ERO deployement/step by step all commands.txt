@@ -1,0 +1,76 @@
+Install docker first (If already installed docker so skip these 3 conmmands)
+
+sudo apt update && sudo apt upgrade -y 
+curl -fsSL https://get.docker.com -o get-docker.sh
+sudo sh get-docker.sh
+
+
+# Create a folder n8n_data
+mkdir odoo_data
+# Allow Permission
+chmod -R 777 odoo_data
+# Change Directry
+cd odoo_data
+# Create nano docker-compose.yml file in folder odoo_data
+nano docker-compose.yml
+# past given content 👇 
+services:
+  web:
+    image: odoo:17.0
+    depends_on:
+      - db
+    ports:
+      - "8069:8069"
+    environment:
+      - HOST=db
+      - USER=odoo
+      - PASSWORD=myodoo
+      - PROXY_MODE=True
+    volumes:
+      - odoo-web-data:/var/lib/odoo
+
+  db:
+    image: postgres:15
+    environment:
+      - POSTGRES_DB=postgres
+      - POSTGRES_PASSWORD=myodoo
+      - POSTGRES_USER=odoo
+    volumes:
+      - odoo-db-data:/var/lib/postgresql/data
+
+# Press keys ( Ctrl+O --> Enter --> Ctrl+X )
+
+# Start odoo Container
+docker compose up -d
+
+# Nginx Proxy Configuration edit file nginx.conf / nginx.ssl.conf
+nano /home/admin/conf/web/yourdomain.com/nginx.ssl.conf
+# Just delete 'location /' block and past new given block 👇 
+
+	location / {
+        	proxy_pass http://127.0.0.1:8069;
+        	proxy_http_version 1.1;
+       		proxy_set_header Upgrade $http_upgrade;
+        	proxy_set_header Connection "upgrade";
+        	proxy_set_header Host $host;
+        	proxy_cache_bypass $http_upgrade;
+        	proxy_set_header X-Real-IP $remote_addr;
+        	proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        	proxy_set_header X-NginX-Proxy true;
+        	proxy_set_header X-Forwarded-Proto https;
+        	proxy_set_header X-Forwarded-Host $host;
+        	proxy_redirect http:// https://;      # ← single clean rule, no off after it
+        	proxy_request_buffering off;
+        	proxy_connect_timeout  36000s;
+        	proxy_read_timeout  36000s;
+        	proxy_send_timeout  36000s;
+        	send_timeout  36000s;
+        	client_max_body_size 10240m;
+	}
+
+# Press keys ( Ctrl+O --> Enter --> Ctrl+X )
+
+# Restart Nginx 
+nginx -t && systemctl restart nginx
+
+Thats it odoo installed Successfully Now Check your odoo selected domain (https://yourdomain.com) and open it in browser
